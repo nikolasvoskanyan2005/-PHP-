@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Темы и подтемы</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 15px;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 250px 250px 1fr;
+            gap: 15px;
+            max-width: 100%;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .topics, .subtopics, .content {
+            background-color: white;
+            border-radius: 6px;
+            padding: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+        }
+        .content {
+            min-height: 250px;
+        }
+        h2 {
+            margin: 0 0 12px 0;
+            color: #2c3e50;
+            font-size: 1.2rem;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eaeaea;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background-color: #f1f5f9;
+            color: #4a5568;
+            font-weight: 600;
+            padding: 10px 12px;
+        }
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #edf2f7;
+        }
+        .clickable {
+            cursor: pointer;
+            color: #3b82f6;
+        }
+        .clickable:hover {
+            color: #2563eb;
+            background-color: #f8fafc;
+        }
+        .selected {
+            background-color: #fbff00;
+            font-weight: 500;
+            position: relative;
+        }
+        .selected td {
+            color: #745e00;
+        }
+        .selected::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background-color: #9e9f19;
+        }
+        #content-text {
+            line-height: 1.5;
+            padding: 8px;
+            min-height: 180px;
+            background-color: #f9fafb;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+        .loading {
+            color: #64748b;
+            font-style: italic;
+        }
+        .error {
+            color: #dc2626;
+            font-weight: 500;
+        }
+        .mobile-menu-btn {
+            display: none;
+            padding: 10px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .mobile-menu-btn {
+                display: block;
+            }
+            .topics, .subtopics {
+                display: none;
+            }
+            .topics.active, .subtopics.active {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="mobile-menu-btn" id="topics-btn">Показать темы</button>
+    <button class="mobile-menu-btn" id="subtopics-btn" style="display: none;">Показать подтемы</button>
+    
+    <div class="container">
+        <div class="topics" id="topics-panel">
+            <h2>Тема</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Название</th>
+                    </tr>
+                </thead>
+                <tbody id="topics-container">
+                    <tr>
+                        <td class="loading">Загрузка тем...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="subtopics" id="subtopics-panel">
+            <h2>Подтема</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Название</th>
+                    </tr>
+                </thead>
+                <tbody id="subtopics-container">
+                    <tr>
+                        <td class="loading">Выберите тему</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="content">
+            <h2>Содержание</h2>
+            <div id="content-text" class="loading">Выберите подтему</div>
+        </div>
+    </div>
+
+    <script>
+        let currentTopic = null;
+        let currentSubtopic = null;
+        let appData = {
+            topics: {},
+            subtopics: {},
+            contents: {}
+        };
+        let isMobileView = window.innerWidth <= 768;
+
+        function initResponsiveUI() {
+            const topicsBtn = document.getElementById('topics-btn');
+            const subtopicsBtn = document.getElementById('subtopics-btn');
+            const topicsPanel = document.getElementById('topics-panel');
+            const subtopicsPanel = document.getElementById('subtopics-panel');
+
+            if (isMobileView) {
+                topicsBtn.style.display = 'block';
+                subtopicsBtn.style.display = 'none';
+                topicsPanel.classList.remove('active');
+                subtopicsPanel.classList.remove('active');
+            } else {
+                topicsBtn.style.display = 'none';
+                subtopicsBtn.style.display = 'none';
+                topicsPanel.style.display = 'block';
+                subtopicsPanel.style.display = 'block';
+            }
+
+            topicsBtn.addEventListener('click', () => {
+                topicsPanel.classList.toggle('active');
+                topicsBtn.textContent = topicsPanel.classList.contains('active') ? 
+                    'Скрыть темы' : 'Показать темы';
+            });
+
+            subtopicsBtn.addEventListener('click', () => {
+                subtopicsPanel.classList.toggle('active');
+                subtopicsBtn.textContent = subtopicsPanel.classList.contains('active') ? 
+                    'Скрыть подтемы' : 'Показать подтемы';
+            });
+        }
+
+        function handleResize() {
+            const newIsMobileView = window.innerWidth <= 768;
+            if (newIsMobileView !== isMobileView) {
+                isMobileView = newIsMobileView;
+                initResponsiveUI();
+            }
+        }
+
+
+        async function loadData() {
+            try {
+                document.getElementById('content-text').className = 'loading';
+                document.getElementById('content-text').textContent = 'Загрузка данных...';
+                
+                const response = await fetch('content.php');
+                
+                if (!response.ok) {
+                    throw new Error(`Ошибка HTTP: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!data || !data.topics || !data.subtopics || !data.contents) {
+                    throw new Error('Неверный формат данных');
+                }
+                
+                appData = data;
+                currentTopic = Object.keys(appData.topics)[0] || null;
+                currentSubtopic = currentTopic ? Object.keys(appData.subtopics[currentTopic])[0] || null : null;
+                
+                renderTopics();
+                if (currentTopic) {
+                    renderSubtopics(currentTopic);
+                    if (currentSubtopic) {
+                        updateContent(currentTopic, currentSubtopic);
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Ошибка загрузки данных:', error);
+                document.getElementById('content-text').className = 'error';
+                document.getElementById('content-text').textContent = 'Ошибка загрузки данных. Пожалуйста, обновите страницу.';
+            }
+        }
+
+
+        function renderTopics() {
+            const container = document.getElementById('topics-container');
+            container.innerHTML = '';
+            
+            if (Object.keys(appData.topics).length === 0) {
+                container.innerHTML = '<tr><td class="loading">Нет доступных тем</td></tr>';
+                return;
+            }
+            
+            Object.entries(appData.topics).forEach(([id, name]) => {
+                const row = document.createElement('tr');
+                row.id = `topic-${id}`;
+                if (id === currentTopic) row.classList.add('selected');
+                
+                const cell = document.createElement('td');
+                cell.className = 'clickable';
+                cell.textContent = name;
+                cell.onclick = () => {
+                    selectTopic(id);
+                    if (isMobileView) {
+                        document.getElementById('topics-panel').classList.remove('active');
+                        document.getElementById('topics-btn').textContent = 'Показать темы';
+                        document.getElementById('subtopics-btn').style.display = 'block';
+                    }
+                };
+                
+                row.appendChild(cell);
+                container.appendChild(row);
+            });
+        }
+
+
+        function renderSubtopics(topicId) {
+            const container = document.getElementById('subtopics-container');
+            container.innerHTML = '';
+            
+            const subtopics = appData.subtopics[topicId] || {};
+            
+            if (Object.keys(subtopics).length === 0) {
+                container.innerHTML = '<tr><td class="loading">Нет подтем для выбранной темы</td></tr>';
+                return;
+            }
+            
+            Object.entries(subtopics).forEach(([id, name]) => {
+                const row = document.createElement('tr');
+                row.id = `subtopic-${topicId}-${id}`;
+                
+                if (topicId === currentTopic && id === currentSubtopic) {
+                    row.classList.add('selected');
+                }
+                
+                const cell = document.createElement('td');
+                cell.className = 'clickable';
+                cell.textContent = name;
+                cell.onclick = () => {
+                    selectSubtopic(topicId, id);
+                    if (isMobileView) {
+                        document.getElementById('subtopics-panel').classList.remove('active');
+                        document.getElementById('subtopics-btn').textContent = 'Показать подтемы';
+                    }
+                };
+                
+                row.appendChild(cell);
+                container.appendChild(row);
+            });
+        }
+
+        function selectTopic(topicId) {
+            if (topicId === currentTopic) return;
+            
+            if (currentTopic) {
+                const prevTopic = document.querySelector(`#topic-${currentTopic}`);
+                if (prevTopic) prevTopic.classList.remove('selected');
+            }
+            
+            currentTopic = topicId;
+            currentSubtopic = Object.keys(appData.subtopics[topicId])[0] || null;
+            
+            const newTopic = document.querySelector(`#topic-${topicId}`);
+            if (newTopic) newTopic.classList.add('selected');
+            
+            renderSubtopics(topicId);
+            if (currentSubtopic) {
+                updateContent(topicId, currentSubtopic);
+            } else {
+                document.getElementById('content-text').className = 'loading';
+                document.getElementById('content-text').textContent = 'Нет содержания для выбранной темы';
+            }
+        }
+
+
+        function selectSubtopic(topicId, subtopicId) {
+            if (topicId !== currentTopic || subtopicId === currentSubtopic) return;
+            
+            if (currentSubtopic) {
+                const prevSubtopic = document.querySelector(`#subtopic-${currentTopic}-${currentSubtopic}`);
+                if (prevSubtopic) prevSubtopic.classList.remove('selected');
+            }
+            
+            currentSubtopic = subtopicId;
+            
+            const newSubtopic = document.querySelector(`#subtopic-${topicId}-${subtopicId}`);
+            if (newSubtopic) newSubtopic.classList.add('selected');
+            
+            updateContent(topicId, subtopicId);
+        }
+
+
+        function updateContent(topicId, subtopicId) {
+            const contentKey = `${topicId}-${subtopicId}`;
+            const contentText = appData.contents[contentKey] || `Содержание для "${contentKey}" не найдено`;
+            
+            const contentElement = document.getElementById('content-text');
+            contentElement.className = '';
+            contentElement.textContent = contentText;
+        }
+
+
+        function initApp() {
+            initResponsiveUI();
+            loadData();
+            window.addEventListener('resize', handleResize);
+        }
+
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
